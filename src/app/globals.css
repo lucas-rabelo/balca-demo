@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #fbf7ee;
+}
+
+::selection {
+  background: #12824e;
+  color: #fff;
+}
+
+/* Fundo pontilhado sutil do hero */
+.dot-grid {
+  background-image: radial-gradient(rgba(13, 104, 63, 0.14) 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+
+/* Papel de parede da prévia do WhatsApp */
+.chat-wallpaper {
+  background-color: #ece5dd;
+  background-image: radial-gradient(rgba(20, 32, 26, 0.055) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
