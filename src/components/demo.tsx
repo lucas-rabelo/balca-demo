@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DEMO_SELECTED_STORE_KEY, useBalca } from "@/lib/store";
+import { stores } from "@/lib/data";
 import { StoreImage, StoreThumb } from "./store-image";
 import { brl } from "@/lib/format";
 import { planHasOrders, type Addon, type CartItem, type Fulfillment, type Payment, type Product, type Store } from "@/lib/types";
@@ -17,7 +16,6 @@ function WhatsAppIcon({ className = "h-5 w-5" }: { className?: string }) {
 }
 
 export function Demo() {
-  const { stores, session, hydrated } = useBalca();
   const [storeSlug, setStoreSlug] = useState<string | null>(null);
   const store = stores.find((s) => s.slug === storeSlug) ?? stores[0];
   const unavailable = store.status === "pausada" || !store.open;
@@ -45,16 +43,6 @@ export function Demo() {
   useEffect(() => {
     if (!hasOrders) setCart([]);
   }, [hasOrders, store.slug]);
-
-  // "Ver na vitrine" no painel grava a loja escolhida aqui.
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(DEMO_SELECTED_STORE_KEY);
-      if (saved) setStoreSlug(saved);
-    } catch {
-      // ignora
-    }
-  }, []);
 
   const products = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -135,11 +123,7 @@ export function Demo() {
           Escolha uma loja modelo: nas lojas do plano Catálogo, monte o carrinho e veja a mensagem que
           chegaria no WhatsApp do lojista; na do plano Presença (Pet Modelo), os produtos são vitrine de
           consulta, sem carrinho — o cliente chama a loja no WhatsApp.
-          É tudo fictício — nada é enviado de verdade. E os bastidores também funcionam:{" "}
-          <Link href={hydrated && session ? "/admin" : "/login"} className="font-semibold text-pine-700 underline decoration-pine-500/50 underline-offset-2 hover:text-pine-600">
-            entre na área administrativa
-          </Link>{" "}
-          para cadastrar clientes e produtos e ver o reflexo aqui na vitrine.
+          É tudo fictício — nada é enviado de verdade.
         </p>
 
         <div className="mt-8 flex flex-wrap gap-2.5" role="tablist" aria-label="Lojas modelo">
@@ -257,7 +241,7 @@ export function Demo() {
                     <p className="text-4xl" aria-hidden>🔎</p>
                     <p className="mt-2 text-sm text-ink/50">
                       {store.products.filter((p) => p.active).length === 0
-                        ? "Esta loja ainda não tem produtos publicados. Cadastre no painel e eles aparecem aqui."
+                        ? "Esta loja ainda não tem produtos publicados."
                         : "Nada encontrado para essa busca."}
                     </p>
                   </div>
@@ -525,7 +509,7 @@ export function Demo() {
   );
 }
 
-/** Painel lateral do plano Presença: sem carrinho, conversa direta no WhatsApp. */
+/** Bloco lateral do plano Presença: sem carrinho, conversa direta no WhatsApp. */
 function ConsultPanel({ store, unavailable }: { store: Store; unavailable: boolean }) {
   return (
     <div className="lg:sticky lg:top-24">

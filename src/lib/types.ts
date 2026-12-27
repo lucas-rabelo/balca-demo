@@ -46,9 +46,6 @@ export interface Store {
   whatsapp: string;
   categories: string[];
   products: Product[];
-  // Campos administrativos (cliente da L&E)
-  ownerName: string;
-  email: string;
   plan: PlanName;
   status: StoreStatus;
   address: string;
@@ -71,11 +68,3 @@ export interface CartItem {
 export type Fulfillment = "entrega" | "retirada";
 export type Payment = "Pix" | "Cartão na entrega" | "Dinheiro";
 
-/**
- * Sessão demonstrável.
- * - admin: equipe L&E, enxerga e troca de cliente livremente.
- * - lojista: travado na própria loja (storeSlug fixo, definido no login).
- */
-export type Session =
-  | { role: "admin"; email: string; name: string }
-  | { role: "lojista"; email: string; name: string; storeSlug: string };
