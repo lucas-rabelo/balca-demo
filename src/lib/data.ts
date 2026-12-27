@@ -18,6 +18,7 @@ export const stores: Store[] = [
     minOrder: 30,
     freeDeliveryAbove: 120,
     whatsapp: "5516999999999",
+    email: "loja@pizzaria-modelo.balca.app.br",
     plan: "Catálogo",
     status: "ativa",
     address: "Rua das Flores, 123 — Centro",
@@ -52,6 +53,7 @@ export const stores: Store[] = [
     minOrder: 25,
     freeDeliveryAbove: 100,
     whatsapp: "5516999999999",
+    email: "loja@hortifruti-modelo.balca.app.br",
     plan: "Catálogo",
     status: "ativa",
     address: "Av. Central, 750 — Centro",
@@ -83,6 +85,7 @@ export const stores: Store[] = [
     minOrder: 40,
     freeDeliveryAbove: 250,
     whatsapp: "5516999999999",
+    email: "loja@pet-modelo.balca.app.br",
     plan: "Presença",
     status: "ativa",
     address: "Rua dos Animais, 45 — Jardim",
@@ -131,3 +134,26 @@ export const plans: Plan[] = [
   },
 ];
 
+
+export const colorOptions: { name: string; hex: string }[] = [
+  { name: "Verde Balca", hex: "#12824e" },
+  { name: "Laranja", hex: "#ea580c" },
+  { name: "Vermelho tijolo", hex: "#c2410c" },
+  { name: "Roxo", hex: "#7c3aed" },
+  { name: "Azul", hex: "#2563eb" },
+  { name: "Rosa", hex: "#db2777" },
+  { name: "Marrom café", hex: "#92400e" },
+  { name: "Grafite", hex: "#334155" },
+];
+
+/** Fotos locais disponíveis na galeria do painel (public/images/). */
+export const galleryImages: string[] = [
+  "/images/cover-pizzaria.jpg", "/images/cover-hortifruti.jpg", "/images/cover-pet.jpg",
+  "/images/pizza-calabresa.jpg", "/images/pizza-marguerita.jpg", "/images/pizza-frango.jpg",
+  "/images/pizza-portuguesa.jpg", "/images/borda.jpg", "/images/refrigerante.jpg",
+  "/images/suco.jpg", "/images/brownie.jpg", "/images/banana.jpg", "/images/maca.jpg",
+  "/images/morango.jpg", "/images/alface.jpg", "/images/tomate.jpg", "/images/ovos.jpg",
+  "/images/mel.jpg", "/images/cesta.jpg", "/images/racao-cao.jpg", "/images/racao-gato.jpg",
+  "/images/bolinha.jpg", "/images/arranhador.jpg", "/images/shampoo.jpg", "/images/areia.jpg",
+  "/images/petisco.jpg", "/images/hero-pet.jpg", "/images/hero-dogcat.jpg",
+];

@@ -44,6 +44,8 @@ export interface Store {
   minOrder: number;
   freeDeliveryAbove: number;
   whatsapp: string;
+  /** E-mail fictício de acesso do lojista nesta demonstração. */
+  email: string;
   categories: string[];
   products: Product[];
   plan: PlanName;
@@ -68,3 +70,9 @@ export interface CartItem {
 export type Fulfillment = "entrega" | "retirada";
 export type Payment = "Pix" | "Cartão na entrega" | "Dinheiro";
 
+
+/** Sessão do lojista: sempre travada na própria loja. */
+export interface Session {
+  email: string;
+  storeSlug: string;
+}

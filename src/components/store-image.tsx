@@ -19,7 +19,7 @@ export function StoreImage({
   sizes?: string;
   priority?: boolean;
 }) {
-  if (src.startsWith("data:")) {
+  if (src.startsWith("data:") || src.startsWith("http")) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={src} alt={alt} className={className} />;
   }
@@ -37,7 +37,7 @@ export function StoreThumb({
   size: number;
   className?: string;
 }) {
-  if (src.startsWith("data:")) {
+  if (src.startsWith("data:") || src.startsWith("http")) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={src} alt={alt} width={size} height={size} className={className} />;
   }

@@ -1,11 +1,16 @@
+"use client";
+
+import Link from "next/link";
 import { WHATSAPP_URL } from "@/lib/contact";
+import { useBalca } from "@/lib/store";
 import { Logo, WhatsAppIcon } from "./sections";
 
 export function Header() {
+  const { session, hydrated } = useBalca();
   return (
     <header className="sticky top-0 z-40 border-b border-ink/5 bg-cream/85 backdrop-blur-md">
       <p className="bg-pine-700 px-4 py-1.5 text-center text-xs font-medium text-white">
-        Demonstração — lojas e dados fictícios, para você testar como cliente.
+        Demonstração — lojas e dados fictícios; o que você alterar no painel fica salvo só neste navegador.
       </p>
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
         <a href="#topo" aria-label="Balca — início"><Logo /></a>
@@ -26,6 +31,12 @@ export function Header() {
             <span className="hidden sm:inline">Falar no WhatsApp</span>
             <span className="sm:hidden">WhatsApp</span>
           </a>
+          <Link
+            href={hydrated && session ? "/painel" : "/login"}
+            className="rounded-full bg-pine-600 px-4 py-2 text-sm font-semibold text-white shadow-lift transition hover:-translate-y-0.5 hover:bg-pine-700"
+          >
+            {hydrated && session ? "Abrir painel" : "Entrar"}
+          </Link>
         </div>
       </div>
     </header>

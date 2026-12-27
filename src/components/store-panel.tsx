@@ -1,170 +1,183 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { segmentTemplates } from "@/lib/data";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { colorOptions, galleryImages } from "@/lib/data";
 import { brl } from "@/lib/format";
 import { DEMO_SELECTED_STORE_KEY, useBalca } from "@/lib/store";
 import { planHasOrders, type Product, type Store } from "@/lib/types";
-import {
-  ColorPicker,
-  Field,
-  ImagePicker,
-  Modal,
-  MoneyInput,
-  Toggle,
-  inputClass,
-  moneyToInput,
-  parseMoney,
-} from "./admin-ui";
+import { Logo } from "./sections";
 import { StoreImage, StoreThumb } from "./store-image";
 
-export type StoreTab = "overview" | "products" | "categories" | "config";
+type Tab = "geral" | "produtos" | "categorias" | "config";
 
-export function StorePanel({
-  store,
-  tab,
-  setTab,
-  notify,
+const inputClass =
+  "w-full rounded-2xl border border-ink/10 bg-cream/60 px-4 py-2.5 outline-none transition focus:border-pine-500 focus:bg-white";
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="text-sm font-semibold">{label}</span>
+      <span className="mt-1.5 block">{children}</span>
+    </label>
+  );
+}
+
+function Toggle({
+  checked,
+  onChange,
+  label,
 }: {
-  store: Store;
-  tab: StoreTab;
-  setTab: (tab: StoreTab) => void;
-  notify: (text: string) => void;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
 }) {
   return (
-    <div className="space-y-4">
-      {!planHasOrders(store.plan) && (
-        <div className="rounded-3xl bg-pine-50 px-5 py-4 ring-1 ring-pine-100" role="note">
-          <p className="text-sm leading-relaxed text-pine-900">
-            <strong>Plano Presença:</strong> seus produtos aparecem na página para consulta, sem
-            carrinho nem pedido — o cliente chama você no WhatsApp. Cadastre produtos e categorias
-            normalmente. No <strong>plano Catálogo</strong>, o cliente monta o pedido na página e
-            ele chega formatado no seu WhatsApp.
-          </p>
-        </div>
-      )}
-      {tab === "products" ? (
-        <ProductsTab store={store} notify={notify} />
-      ) : tab === "categories" ? (
-        <CategoriesTab store={store} notify={notify} />
-      ) : tab === "config" ? (
-        <ConfigTab store={store} notify={notify} />
-      ) : (
-        <OverviewTab store={store} setTab={setTab} notify={notify} />
-      )}
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative h-7 w-12 shrink-0 rounded-full transition ${checked ? "bg-pine-600" : "bg-ink/20"}`}
+    >
+      <span
+        className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? "left-6" : "left-1"}`}
+      />
+    </button>
+  );
+}
+
+function GalleryPicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (src: string) => void;
+}) {
+  return (
+    <div>
+      <div className="grid max-h-44 grid-cols-6 gap-1.5 overflow-y-auto rounded-2xl bg-cream/60 p-2 ring-1 ring-ink/5 sm:grid-cols-8">
+        {galleryImages.map((src) => (
+          <button
+            key={src}
+            type="button"
+            onClick={() => onChange(src)}
+            aria-pressed={value === src}
+            className={`relative aspect-square overflow-hidden rounded-lg ring-2 transition ${
+              value === src ? "ring-pine-600" : "ring-transparent hover:ring-pine-500/50"
+            }`}
+          >
+            <StoreImage src={src} alt="" sizes="80px" className="object-cover" />
+          </button>
+        ))}
+      </div>
+      <input
+        value={value.startsWith("http") ? value : ""}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="…ou cole a URL de uma foto"
+        className={`${inputClass} mt-2`}
+      />
     </div>
   );
 }
 
-function viewStorefront(slug: string) {
-  try {
-    window.localStorage.setItem(DEMO_SELECTED_STORE_KEY, slug);
-  } catch {
-    // ignora
-  }
+function PresenceNotice() {
+  return (
+    <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900 ring-1 ring-amber-200/70">
+      <strong>Plano Presença:</strong> seus produtos aparecem na vitrine para
+      consulta, com foto, descrição e preço — sem carrinho nem pedido online.
+      O cliente vê e chama a sua loja no WhatsApp.
+    </p>
+  );
 }
 
-function OverviewTab({
-  store,
-  setTab,
-  notify,
-}: {
-  store: Store;
-  setTab: (tab: StoreTab) => void;
-  notify: (text: string) => void;
-}) {
-  const { updateStore } = useBalca();
+/* ---------------- Visão geral ---------------- */
+
+function Overview({ store }: { store: Store }) {
+  const { updateMyStore } = useBalca();
+  const [copied, setCopied] = useState(false);
   const activeProducts = store.products.filter((p) => p.active).length;
-  const link = `balca.app.br/${store.slug}`;
+
+  function viewStorefront() {
+    try {
+      window.localStorage.setItem(DEMO_SELECTED_STORE_KEY, store.slug);
+    } catch {
+      // ignora
+    }
+  }
 
   async function copyLink() {
+    viewStorefront();
     try {
-      await navigator.clipboard.writeText(`https://${link}`);
-      notify("Link da página copiado");
+      await navigator.clipboard.writeText(`${window.location.origin}/#demo`);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      notify(link);
+      setCopied(false);
     }
   }
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
+      {store.plan === "Presença" && <PresenceNotice />}
+      <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-ink/5">
-          <p className="text-xs font-bold uppercase tracking-wide text-ink/45">Status da loja</p>
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <p className="font-display text-lg font-extrabold text-ink">
-              {store.status === "pausada" ? "Pausada" : store.open ? "Aberta agora" : "Fechada agora"}
-            </p>
-            <Toggle
-              checked={store.open}
-              label="Loja aberta"
-              onChange={(open) => {
-                updateStore(store.slug, { open });
-                notify(open ? "Loja aberta" : "Loja fechada — vitrine avisa o cliente");
-              }}
-            />
-          </div>
-          <p className="mt-1 text-xs text-ink/50">{store.hours || "Horário não informado"}</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-ink/45">Plano</p>
+          <p className="mt-1 font-display text-2xl font-extrabold">{store.plan}</p>
+          <p className="mt-1 text-sm text-ink/55">
+            {planHasOrders(store.plan)
+              ? "Carrinho e pedido pelo WhatsApp liberados."
+              : "Vitrine de consulta, sem carrinho."}
+          </p>
         </div>
         <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-ink/5">
-          <p className="text-xs font-bold uppercase tracking-wide text-ink/45">Produtos ativos</p>
-          <p className="mt-2 font-display text-3xl font-extrabold text-ink">
+          <p className="text-xs font-bold uppercase tracking-widest text-ink/45">Produtos ativos</p>
+          <p className="mt-1 font-display text-2xl font-extrabold">
             {activeProducts}
             <span className="text-base font-semibold text-ink/40"> / {store.products.length}</span>
           </p>
-          <button onClick={() => setTab("products")} className="mt-1 text-xs font-semibold text-pine-700 hover:text-pine-600">
-            Gerenciar produtos →
-          </button>
+          <p className="mt-1 text-sm text-ink/55">em {store.categories.length} categorias</p>
         </div>
         <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-ink/5">
-          <p className="text-xs font-bold uppercase tracking-wide text-ink/45">Plano</p>
-          <p className="mt-2 font-display text-lg font-extrabold text-ink">{store.plan}</p>
-          <p className="mt-1 text-xs text-ink/50">
-            {store.segment} · {store.categories.length} categorias
-            {!planHasOrders(store.plan) && " · produtos para consulta, sem pedido"}
-          </p>
+          <p className="text-xs font-bold uppercase tracking-widest text-ink/45">Loja agora</p>
+          <div className="mt-2 flex items-center gap-3">
+            <Toggle
+              checked={store.open}
+              onChange={(open) => updateMyStore({ open })}
+              label="Loja aberta ou fechada"
+            />
+            <span className={`font-display text-lg font-extrabold ${store.open ? "text-pine-700" : "text-ink/50"}`}>
+              {store.open ? "Aberta" : "Fechada"}
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-ink/55">{store.hours}</p>
         </div>
       </div>
 
       <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-ink/5">
-        <p className="text-xs font-bold uppercase tracking-wide text-ink/45">Página da loja</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <code className="rounded-full bg-cream px-4 py-2 text-sm font-semibold text-pine-800 ring-1 ring-ink/5">{link}</code>
-          <button onClick={copyLink} className="rounded-full bg-cream px-4 py-2 text-sm font-semibold text-ink ring-1 ring-ink/10 transition hover:ring-pine-500">
-            Copiar link
-          </button>
+        <p className="font-display text-lg font-extrabold">Sua página na vitrine</p>
+        <p className="mt-1 text-sm text-ink/60">
+          É o link que você divulga no Instagram, no Google e no QR code do balcão.
+          Nesta demonstração, ele abre a vitrine já na sua loja.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
           <Link
             href="/#demo"
-            onClick={() => viewStorefront(store.slug)}
-            className="rounded-full bg-pine-600 px-4 py-2 text-sm font-bold text-white shadow-lift transition hover:bg-pine-700"
+            onClick={viewStorefront}
+            className="rounded-full bg-pine-600 px-5 py-2.5 font-semibold text-white transition hover:-translate-y-0.5 hover:bg-pine-700"
           >
-            Ver na vitrine
+            Ver minha vitrine
           </Link>
-        </div>
-        <p className="mt-3 text-sm leading-relaxed text-ink/60">
-          Divulgue esse link no Instagram, no Google e com QR code no balcão.
-          Tudo que você mudar aqui — produto, preço, foto{planHasOrders(store.plan) ? ", taxa" : ""} — aparece na página na hora.
-        </p>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        {(
-          [
-            ["products", "＋ Novo produto", "Cadastre um item com foto e preço"],
-            ["categories", "Organizar categorias", "Ordem e nomes das seções do catálogo"],
-            ["config", "Configurar a página", planHasOrders(store.plan) ? "Capa, cor, taxa de entrega e promoção" : "Capa, cor, WhatsApp e promoção"],
-          ] as [StoreTab, string, string][]
-        ).map(([target, title, text]) => (
           <button
-            key={target}
-            onClick={() => setTab(target)}
-            className="rounded-3xl bg-white p-5 text-left shadow-sm ring-1 ring-ink/5 transition hover:-translate-y-0.5 hover:shadow-lift"
+            type="button"
+            onClick={copyLink}
+            className="rounded-full bg-white px-5 py-2.5 font-semibold text-ink ring-1 ring-ink/10 transition hover:ring-pine-500"
           >
-            <p className="font-display font-bold text-ink">{title}</p>
-            <p className="mt-1 text-sm text-ink/55">{text}</p>
+            {copied ? "Link copiado!" : "Copiar link da loja"}
           </button>
-        ))}
+        </div>
       </div>
     </div>
   );
@@ -172,562 +185,619 @@ function OverviewTab({
 
 /* ---------------- Produtos ---------------- */
 
-function ProductsTab({ store, notify }: { store: Store; notify: (text: string) => void }) {
+interface ProductDraft {
+  id: string | null;
+  name: string;
+  description: string;
+  price: string;
+  oldPrice: string;
+  category: string;
+  image: string;
+  tag: string;
+  active: boolean;
+}
+
+function parseMoney(value: string): number {
+  const parsed = Number(value.replace(/\./g, "").replace(",", "."));
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+}
+function moneyInput(value: number | undefined): string {
+  return value ? value.toFixed(2).replace(".", ",") : "";
+}
+
+function Products({ store }: { store: Store }) {
   const { saveProduct, deleteProduct, duplicateProduct } = useBalca();
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("Todas");
-  const [editing, setEditing] = useState<Product | "new" | null>(null);
+  const [draft, setDraft] = useState<ProductDraft | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Product | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
-  const products = useMemo(() => {
+  const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return store.products.filter((p) => {
-      const inCategory = category === "Todas" || p.category === category;
-      const inQuery = !q || `${p.name} ${p.description}`.toLowerCase().includes(q);
-      return inCategory && inQuery;
+    if (!q) return store.products;
+    return store.products.filter(
+      (p) => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q),
+    );
+  }, [store.products, query]);
+
+  function flash(message: string) {
+    setFeedback(message);
+    window.setTimeout(() => setFeedback(null), 2500);
+  }
+
+  function newProduct() {
+    setDraft({
+      id: null,
+      name: "",
+      description: "",
+      price: "",
+      oldPrice: "",
+      category: store.categories[0] ?? "Outros",
+      image: store.cover,
+      tag: "",
+      active: true,
     });
-  }, [store.products, query, category]);
+  }
+
+  function editProduct(product: Product) {
+    setDraft({
+      id: product.id,
+      name: product.name,
+      description: product.description,
+      price: moneyInput(product.price),
+      oldPrice: moneyInput(product.oldPrice),
+      category: product.category,
+      image: product.image,
+      tag: product.tag ?? "",
+      active: product.active,
+    });
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!draft || !draft.name.trim()) return;
+    const original = draft.id ? store.products.find((p) => p.id === draft.id) : undefined;
+    const oldPrice = parseMoney(draft.oldPrice);
+    saveProduct({
+      id: draft.id ?? `p-${Math.random().toString(36).slice(2, 10)}`,
+      name: draft.name.trim(),
+      description: draft.description.trim(),
+      price: parseMoney(draft.price),
+      oldPrice: oldPrice > 0 ? oldPrice : undefined,
+      category: draft.category,
+      emoji: original?.emoji ?? store.emoji,
+      image: draft.image.trim() || store.cover,
+      tag: draft.tag.trim() || undefined,
+      active: draft.active,
+      addons: original?.addons,
+    });
+    setDraft(null);
+    flash(draft.id ? "Produto atualizado — já aparece assim na vitrine." : "Produto cadastrado — já aparece na vitrine.");
+  }
 
   return (
-    <div>
+    <div className="space-y-4">
+      {store.plan === "Presença" && <PresenceNotice />}
       <div className="flex flex-wrap items-center gap-2">
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar produto…"
-          className={`${inputClass} min-w-44 flex-1 shadow-sm`}
+          placeholder="Buscar produto ou categoria…"
+          className={`${inputClass} min-w-52 flex-1`}
         />
-        <select
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          aria-label="Filtrar por categoria"
-          className="rounded-2xl bg-white px-3.5 py-2.5 text-sm shadow-sm outline-none ring-1 ring-ink/10 focus:ring-2 focus:ring-pine-500"
-        >
-          {["Todas", ...store.categories].map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
         <button
-          onClick={() => setEditing("new")}
-          className="rounded-full bg-pine-600 px-4 py-2.5 text-sm font-bold text-white shadow-lift transition hover:bg-pine-700"
+          type="button"
+          onClick={newProduct}
+          className="rounded-full bg-pine-600 px-5 py-2.5 font-semibold text-white transition hover:-translate-y-0.5 hover:bg-pine-700"
         >
-          ＋ Novo produto
+          + Novo produto
         </button>
       </div>
-
-      {products.length === 0 ? (
-        <div className="mt-4 rounded-3xl border-2 border-dashed border-ink/10 bg-white/60 px-4 py-10 text-center">
-          <p className="text-4xl" aria-hidden>🧺</p>
-          <p className="mt-2 text-sm font-medium text-ink/55">
-            {store.products.length === 0
-              ? "Nenhum produto ainda. Cadastre o primeiro e ele aparece na vitrine."
-              : "Nada encontrado para esse filtro."}
-          </p>
-        </div>
-      ) : (
-        <ul className="mt-4 space-y-2.5">
-          {products.map((product) => (
-            <li
-              key={product.id}
-              className={`flex gap-3.5 rounded-3xl bg-white p-3.5 shadow-sm ring-1 ring-ink/5 transition ${product.active ? "" : "opacity-60"}`}
-            >
-              <StoreThumb src={product.image} alt="" size={64} className="h-16 w-16 shrink-0 rounded-2xl object-cover" />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <p className="font-bold leading-snug text-ink">{product.name}</p>
-                  {!product.active && (
-                    <span className="rounded-full bg-tangerine/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-tangerine">Pausado</span>
-                  )}
-                  {product.tag && (
-                    <span className="rounded-full bg-pine-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-pine-700">{product.tag}</span>
-                  )}
-                </div>
-                <p className="mt-0.5 line-clamp-1 text-[13px] text-ink/55">{product.description}</p>
-                <p className="mt-1 text-sm">
-                  <span className="mr-2 rounded-full bg-cream px-2 py-0.5 text-xs font-medium text-ink/60">{product.category}</span>
-                  {product.oldPrice && <span className="mr-1.5 text-xs text-ink/40 line-through">{brl(product.oldPrice)}</span>}
-                  <strong className="font-display font-extrabold" style={{ color: store.color }}>{brl(product.price)}</strong>
-                </p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  <button onClick={() => setEditing(product)} className="rounded-full bg-cream px-3 py-1.5 text-xs font-semibold text-ink ring-1 ring-ink/10 transition hover:ring-pine-500">Editar</button>
-                  <button
-                    onClick={() => {
-                      duplicateProduct(store.slug, product.id);
-                      notify(`"${product.name}" duplicado (cópia pausada)`);
-                    }}
-                    className="rounded-full bg-cream px-3 py-1.5 text-xs font-semibold text-ink ring-1 ring-ink/10 transition hover:ring-pine-500"
-                  >
-                    Duplicar
-                  </button>
-                  <button onClick={() => setConfirmDelete(product)} className="rounded-full bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 ring-1 ring-red-100 transition hover:bg-red-100">Excluir</button>
-                </div>
-              </div>
-              <div className="flex shrink-0 flex-col items-center gap-1 pt-1">
-                <Toggle
-                  checked={product.active}
-                  label={`${product.active ? "Pausar" : "Ativar"} ${product.name}`}
-                  onChange={(active) => {
-                    saveProduct(store.slug, { ...product, active });
-                    notify(active ? `"${product.name}" voltou ao catálogo` : `"${product.name}" pausado — sumiu da vitrine`);
-                  }}
-                />
-                <span className="text-[10px] font-semibold uppercase tracking-wide text-ink/40">
-                  {product.active ? "Ativo" : "Pausado"}
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
+      {feedback && (
+        <p role="status" className="rounded-2xl bg-pine-50 px-4 py-3 text-sm font-medium text-pine-700 ring-1 ring-pine-100">
+          {feedback}
+        </p>
       )}
 
-      {editing && (
-        <ProductForm
-          store={store}
-          product={editing === "new" ? null : editing}
-          onClose={() => setEditing(null)}
-          onSave={(product) => {
-            saveProduct(store.slug, product);
-            setEditing(null);
-            notify(editing === "new" ? `"${product.name}" cadastrado — já está na vitrine` : `"${product.name}" atualizado`);
-          }}
-        />
-      )}
-
-      {confirmDelete && (
-        <Modal title="Excluir produto?" onClose={() => setConfirmDelete(null)}>
-          <p className="text-sm leading-relaxed text-ink/70">
-            <strong className="text-ink">{confirmDelete.name}</strong> sai do catálogo de {store.name} e não volta.
-            Se for só falta temporária, prefira pausar pelo interruptor.
+      {draft && (
+        <form onSubmit={submit} className="space-y-4 rounded-3xl bg-white p-5 shadow-soft ring-1 ring-pine-100">
+          <p className="font-display text-lg font-extrabold">
+            {draft.id ? "Editar produto" : "Novo produto"}
           </p>
-          <div className="mt-5 flex gap-2">
-            <button onClick={() => setConfirmDelete(null)} className="flex-1 rounded-full bg-white py-3 text-sm font-semibold text-ink ring-1 ring-ink/10">Cancelar</button>
-            <button
-              onClick={() => {
-                deleteProduct(store.slug, confirmDelete.id);
-                notify(`"${confirmDelete.name}" excluído`);
-                setConfirmDelete(null);
-              }}
-              className="flex-1 rounded-full bg-red-600 py-3 text-sm font-bold text-white shadow-lift transition hover:bg-red-700"
-            >
-              Excluir
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Nome">
+              <input required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} className={inputClass} placeholder="Ex.: Pizza Calabresa" />
+            </Field>
+            <Field label="Categoria">
+              <select value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value })} className={inputClass}>
+                {store.categories.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Preço (R$)">
+              <input inputMode="decimal" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} className={inputClass} placeholder="49,90" />
+            </Field>
+            <Field label="Preço antigo / promoção (R$, opcional)">
+              <input inputMode="decimal" value={draft.oldPrice} onChange={(e) => setDraft({ ...draft, oldPrice: e.target.value })} className={inputClass} placeholder="59,90" />
+            </Field>
+            <Field label="Selo (opcional)">
+              <input value={draft.tag} onChange={(e) => setDraft({ ...draft, tag: e.target.value })} className={inputClass} placeholder="Ex.: Mais pedida, Oferta, Novo" />
+            </Field>
+            <div className="flex items-end gap-3 pb-1">
+              <Toggle checked={draft.active} onChange={(active) => setDraft({ ...draft, active })} label="Produto ativo na vitrine" />
+              <span className="text-sm font-semibold">{draft.active ? "Ativo na vitrine" : "Pausado (some da vitrine)"}</span>
+            </div>
+          </div>
+          <Field label="Descrição">
+            <textarea value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} rows={2} className={inputClass} placeholder="O que o cliente precisa saber sobre este produto" />
+          </Field>
+          <Field label="Foto">
+            <GalleryPicker value={draft.image} onChange={(image) => setDraft({ ...draft, image })} />
+          </Field>
+          <div className="flex gap-2">
+            <button type="submit" className="rounded-full bg-pine-600 px-6 py-2.5 font-bold text-white transition hover:bg-pine-700">
+              Salvar produto
+            </button>
+            <button type="button" onClick={() => setDraft(null)} className="rounded-full bg-white px-6 py-2.5 font-semibold text-ink ring-1 ring-ink/10 transition hover:ring-pine-500">
+              Cancelar
             </button>
           </div>
-        </Modal>
+        </form>
+      )}
+
+      <ul className="space-y-2.5">
+        {visible.map((product) => (
+          <li key={product.id} className="flex items-center gap-3 rounded-3xl bg-white p-3.5 shadow-sm ring-1 ring-ink/5">
+            <StoreThumb src={product.image} alt="" size={52} className={`h-[52px] w-[52px] rounded-2xl object-cover ${product.active ? "" : "opacity-40 grayscale"}`} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">
+                {product.name}
+                {product.tag && (
+                  <span className="ml-2 rounded-full bg-tangerine/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-tangerine">
+                    {product.tag}
+                  </span>
+                )}
+                {!product.active && (
+                  <span className="ml-2 rounded-full bg-ink/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink/55">
+                    Pausado
+                  </span>
+                )}
+              </p>
+              <p className="truncate text-sm text-ink/55">
+                {product.category} · {brl(product.price)}
+                {product.oldPrice ? ` · de ${brl(product.oldPrice)}` : ""}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+              <button type="button" onClick={() => editProduct(product)} className="rounded-full bg-cream px-3.5 py-1.5 text-sm font-semibold ring-1 ring-ink/10 transition hover:ring-pine-500">
+                Editar
+              </button>
+              <button
+                type="button"
+                onClick={() => { duplicateProduct(product.id); flash("Produto duplicado."); }}
+                className="rounded-full bg-cream px-3.5 py-1.5 text-sm font-semibold ring-1 ring-ink/10 transition hover:ring-pine-500"
+              >
+                Duplicar
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(product)}
+                className="rounded-full bg-red-50 px-3.5 py-1.5 text-sm font-semibold text-red-700 ring-1 ring-red-100 transition hover:ring-red-300"
+              >
+                Excluir
+              </button>
+            </div>
+          </li>
+        ))}
+        {visible.length === 0 && (
+          <li className="rounded-3xl bg-white p-6 text-center text-sm text-ink/55 ring-1 ring-ink/5">
+            Nenhum produto encontrado. Cadastre o primeiro em “Novo produto”.
+          </li>
+        )}
+      </ul>
+
+      {confirmDelete && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 px-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-sm rounded-[1.75rem] bg-white p-6 shadow-soft">
+            <p className="font-display text-lg font-extrabold">Excluir “{confirmDelete.name}”?</p>
+            <p className="mt-2 text-sm text-ink/60">O produto sai da vitrine na hora. Essa ação não tem desfazer.</p>
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => { deleteProduct(confirmDelete.id); setConfirmDelete(null); flash("Produto excluído."); }}
+                className="flex-1 rounded-full bg-red-600 py-2.5 font-bold text-white transition hover:bg-red-700"
+              >
+                Excluir
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(null)}
+                className="flex-1 rounded-full bg-white py-2.5 font-semibold ring-1 ring-ink/10 transition hover:ring-pine-500"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
 }
 
-function ProductForm({
-  store,
-  product,
-  onClose,
-  onSave,
-}: {
-  store: Store;
-  product: Product | null;
-  onClose: () => void;
-  onSave: (product: Product) => void;
-}) {
-  const [name, setName] = useState(product?.name ?? "");
-  const [description, setDescription] = useState(product?.description ?? "");
-  const [price, setPrice] = useState(moneyToInput(product?.price ?? 0));
-  const [oldPrice, setOldPrice] = useState(moneyToInput(product?.oldPrice ?? 0));
-  const [category, setCategory] = useState(product?.category ?? store.categories[0] ?? "Outros");
-  const [tag, setTag] = useState(product?.tag ?? "");
-  const [image, setImage] = useState(product?.image ?? store.cover);
-  const [active, setActive] = useState(product?.active ?? true);
-  const [error, setError] = useState<string | null>(null);
-
-  function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (!name.trim()) return setError("Dê um nome ao produto.");
-    if (parseMoney(price) <= 0) return setError("Informe um preço maior que zero.");
-    const promo = parseMoney(oldPrice);
-    onSave({
-      id: product?.id ?? `produto-${Date.now().toString(36)}`,
-      name: name.trim(),
-      description: description.trim(),
-      price: parseMoney(price),
-      oldPrice: promo > parseMoney(price) ? promo : undefined,
-      category,
-      emoji: product?.emoji ?? store.emoji,
-      image,
-      tag: tag.trim() || undefined,
-      active,
-      addons: product?.addons,
-    });
-  }
-
-  return (
-    <Modal title={product ? "Editar produto" : "Novo produto"} onClose={onClose} wide>
-      <form onSubmit={submit} className="space-y-4">
-        <ImagePicker value={image} onChange={setImage} label="Foto do produto" />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Nome">
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Pizza Calabresa" className={inputClass} />
-          </Field>
-          <Field label="Categoria">
-            <select value={category} onChange={(e) => setCategory(e.target.value)} className={inputClass}>
-              {store.categories.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </Field>
-        </div>
-        <Field label="Descrição">
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={2}
-            placeholder="O que o cliente precisa saber sobre o produto"
-            className={inputClass}
-          />
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Preço">
-            <MoneyInput value={price} onChange={setPrice} />
-          </Field>
-          <Field label="Preço antigo (promo)" hint="Opcional; maior que o preço">
-            <MoneyInput value={oldPrice} onChange={setOldPrice} />
-          </Field>
-          <Field label="Selo" hint="Ex.: Mais pedida, Novo">
-            <input value={tag} onChange={(e) => setTag(e.target.value)} className={inputClass} />
-          </Field>
-        </div>
-        <div className="flex items-center justify-between rounded-2xl bg-white px-4 py-3 ring-1 ring-ink/5">
-          <span className="text-sm font-medium text-ink">
-            Produto ativo
-            <span className="block text-xs font-normal text-ink/50">Pausado, ele some do catálogo sem ser excluído</span>
-          </span>
-          <Toggle checked={active} onChange={setActive} label="Produto ativo" />
-        </div>
-        {error && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 ring-1 ring-red-100">{error}</p>}
-        <div className="flex gap-2 pt-1">
-          <button type="button" onClick={onClose} className="rounded-full bg-white px-5 py-3 text-sm font-semibold text-ink ring-1 ring-ink/10">Cancelar</button>
-          <button type="submit" className="flex-1 rounded-full bg-pine-600 py-3 text-sm font-bold text-white shadow-lift transition hover:bg-pine-700">
-            {product ? "Salvar alterações" : "Cadastrar produto"}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
 /* ---------------- Categorias ---------------- */
 
-function CategoriesTab({ store, notify }: { store: Store; notify: (text: string) => void }) {
+function Categories({ store }: { store: Store }) {
   const { setCategories } = useBalca();
-  const [newName, setNewName] = useState("");
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [newCategory, setNewCategory] = useState("");
+  const [renaming, setRenaming] = useState<{ from: string; to: string } | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
-  function move(index: number, delta: number) {
-    const next = [...store.categories];
-    const target = index + delta;
-    if (target < 0 || target >= next.length) return;
-    [next[index], next[target]] = [next[target], next[index]];
-    setCategories(store.slug, next);
+  function flash(message: string) {
+    setFeedback(message);
+    window.setTimeout(() => setFeedback(null), 2500);
   }
 
-  function add() {
-    const name = newName.trim();
+  function add(event: FormEvent) {
+    event.preventDefault();
+    const name = newCategory.trim();
     if (!name) return;
-    if (store.categories.some((c) => c.toLowerCase() === name.toLowerCase())) {
-      notify("Essa categoria já existe");
+    if (store.categories.includes(name)) {
+      flash("Essa categoria já existe.");
       return;
     }
-    setCategories(store.slug, [...store.categories, name]);
-    setNewName("");
-    notify(`Categoria "${name}" criada`);
+    setCategories([...store.categories, name]);
+    setNewCategory("");
+    flash(`Categoria “${name}” criada.`);
+  }
+
+  function confirmRename() {
+    if (!renaming) return;
+    const to = renaming.to.trim();
+    if (!to || to === renaming.from) {
+      setRenaming(null);
+      return;
+    }
+    setCategories(
+      store.categories.map((c) => (c === renaming.from ? to : c)),
+      { from: renaming.from, to },
+    );
+    setRenaming(null);
+    flash("Categoria renomeada — os produtos acompanharam.");
+  }
+
+  function remove(category: string) {
+    setCategories(store.categories.filter((c) => c !== category));
+    flash(`Categoria “${category}” excluída — os produtos dela foram para “Outros”.`);
   }
 
   return (
-    <div>
-      <div className="flex gap-2">
+    <div className="space-y-4">
+      <form onSubmit={add} className="flex flex-wrap gap-2">
         <input
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && add()}
+          value={newCategory}
+          onChange={(e) => setNewCategory(e.target.value)}
           placeholder="Nova categoria…"
-          className={`${inputClass} flex-1 shadow-sm`}
+          className={`${inputClass} min-w-52 flex-1`}
         />
-        <button onClick={add} className="shrink-0 rounded-full bg-pine-600 px-4 py-2.5 text-sm font-bold text-white shadow-lift transition hover:bg-pine-700">
-          ＋ Adicionar
+        <button type="submit" className="rounded-full bg-pine-600 px-5 py-2.5 font-semibold text-white transition hover:-translate-y-0.5 hover:bg-pine-700">
+          + Adicionar
         </button>
-      </div>
-      <p className="mt-2 text-xs text-ink/50">A ordem aqui é a ordem das abas no catálogo do cliente.</p>
-
-      <ul className="mt-4 space-y-2.5">
-        {store.categories.map((category, index) => {
+      </form>
+      {feedback && (
+        <p role="status" className="rounded-2xl bg-pine-50 px-4 py-3 text-sm font-medium text-pine-700 ring-1 ring-pine-100">
+          {feedback}
+        </p>
+      )}
+      <ul className="space-y-2.5">
+        {store.categories.map((category) => {
           const count = store.products.filter((p) => p.category === category).length;
+          const isRenaming = renaming?.from === category;
           return (
             <li key={category} className="flex items-center gap-3 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-ink/5">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cream font-display text-sm font-extrabold text-ink/60">
-                {index + 1}
-              </span>
-              {renaming === category ? (
-                <span className="flex min-w-0 flex-1 gap-2">
+              {isRenaming ? (
+                <>
                   <input
-                    value={renameValue}
-                    onChange={(e) => setRenameValue(e.target.value)}
                     autoFocus
-                    className={`${inputClass} min-w-0 flex-1`}
+                    value={renaming.to}
+                    onChange={(e) => setRenaming({ from: category, to: e.target.value })}
+                    onKeyDown={(e) => e.key === "Enter" && confirmRename()}
+                    className={`${inputClass} flex-1`}
                   />
-                  <button
-                    onClick={() => {
-                      const to = renameValue.trim();
-                      if (to && to !== category) {
-                        setCategories(
-                          store.slug,
-                          store.categories.map((c) => (c === category ? to : c)),
-                          { from: category, to },
-                        );
-                        notify(`Categoria renomeada para "${to}"`);
-                      }
-                      setRenaming(null);
-                    }}
-                    className="shrink-0 rounded-full bg-pine-600 px-4 text-sm font-bold text-white"
-                  >
+                  <button type="button" onClick={confirmRename} className="rounded-full bg-pine-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-pine-700">
                     Salvar
                   </button>
-                </span>
+                  <button type="button" onClick={() => setRenaming(null)} className="rounded-full bg-white px-4 py-2 text-sm font-semibold ring-1 ring-ink/10 transition hover:ring-pine-500">
+                    Cancelar
+                  </button>
+                </>
               ) : (
                 <>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-bold text-ink">{category}</span>
-                    <span className="block text-xs text-ink/50">{count} {count === 1 ? "produto" : "produtos"}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1">
-                    <button aria-label={`Subir ${category}`} disabled={index === 0} onClick={() => move(index, -1)} className="grid h-8 w-8 place-items-center rounded-full bg-cream font-bold text-ink ring-1 ring-ink/10 transition enabled:hover:ring-pine-500 disabled:opacity-30">↑</button>
-                    <button aria-label={`Descer ${category}`} disabled={index === store.categories.length - 1} onClick={() => move(index, 1)} className="grid h-8 w-8 place-items-center rounded-full bg-cream font-bold text-ink ring-1 ring-ink/10 transition enabled:hover:ring-pine-500 disabled:opacity-30">↓</button>
-                    <button
-                      onClick={() => {
-                        setRenaming(category);
-                        setRenameValue(category);
-                      }}
-                      className="rounded-full bg-cream px-3 py-1.5 text-xs font-semibold text-ink ring-1 ring-ink/10 transition hover:ring-pine-500"
-                    >
-                      Renomear
-                    </button>
-                    <button onClick={() => setConfirmDelete(category)} className="rounded-full bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 ring-1 ring-red-100 transition hover:bg-red-100">
-                      Excluir
-                    </button>
-                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{category}</p>
+                    <p className="text-sm text-ink/55">{count} {count === 1 ? "produto" : "produtos"}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRenaming({ from: category, to: category })}
+                    className="rounded-full bg-cream px-3.5 py-1.5 text-sm font-semibold ring-1 ring-ink/10 transition hover:ring-pine-500"
+                  >
+                    Renomear
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => remove(category)}
+                    className="rounded-full bg-red-50 px-3.5 py-1.5 text-sm font-semibold text-red-700 ring-1 ring-red-100 transition hover:ring-red-300"
+                  >
+                    Excluir
+                  </button>
                 </>
               )}
             </li>
           );
         })}
       </ul>
-
-      {confirmDelete && (
-        <Modal title="Excluir categoria?" onClose={() => setConfirmDelete(null)}>
-          <p className="text-sm leading-relaxed text-ink/70">
-            A categoria <strong className="text-ink">{confirmDelete}</strong> sai do catálogo.
-            Os produtos dela não são excluídos: vão para a categoria <strong className="text-ink">Outros</strong>.
-          </p>
-          <div className="mt-5 flex gap-2">
-            <button onClick={() => setConfirmDelete(null)} className="flex-1 rounded-full bg-white py-3 text-sm font-semibold text-ink ring-1 ring-ink/10">Cancelar</button>
-            <button
-              onClick={() => {
-                setCategories(store.slug, store.categories.filter((c) => c !== confirmDelete));
-                notify(`Categoria "${confirmDelete}" excluída`);
-                setConfirmDelete(null);
-              }}
-              className="flex-1 rounded-full bg-red-600 py-3 text-sm font-bold text-white shadow-lift transition hover:bg-red-700"
-            >
-              Excluir
-            </button>
-          </div>
-        </Modal>
-      )}
+      <p className="text-sm text-ink/55">
+        Ao excluir uma categoria, os produtos dela vão para “Outros” — nada some da vitrine.
+      </p>
     </div>
   );
 }
 
 /* ---------------- Configuração da página ---------------- */
 
-function ConfigTab({ store, notify }: { store: Store; notify: (text: string) => void }) {
-  const { updateStore } = useBalca();
-  const [draft, setDraft] = useState<Store>(store);
-  const [savedSlug, setSavedSlug] = useState(store.slug);
+function Settings({ store }: { store: Store }) {
+  const { updateMyStore } = useBalca();
+  const [form, setForm] = useState({
+    name: store.name,
+    tagline: store.tagline,
+    whatsapp: store.whatsapp,
+    address: store.address,
+    hours: store.hours,
+    promo: store.promo,
+    color: store.color,
+    cover: store.cover,
+    deliveryFee: moneyInput(store.deliveryFee),
+    deliveryTime: store.deliveryTime,
+    minOrder: moneyInput(store.minOrder),
+    freeDeliveryAbove: moneyInput(store.freeDeliveryAbove),
+  });
+  const [saved, setSaved] = useState(false);
+  const hasOrders = planHasOrders(store.plan);
 
-  // Troca de cliente (admin) ou dados externos: recarrega o formulário.
-  if (savedSlug !== store.slug) {
-    setSavedSlug(store.slug);
-    setDraft(store);
-  }
-
-  const preview: Store = { ...store, ...draft };
-  const dirty = JSON.stringify(draft) !== JSON.stringify(store);
-
-  function set<K extends keyof Store>(key: K, value: Store[K]) {
-    setDraft((prev) => ({ ...prev, [key]: value }));
-  }
-
-  function save() {
-    const { products: _products, categories: _categories, slug: _slug, plan: _plan, status: _status, ...patch } = draft;
-    void _products; void _categories; void _slug; void _plan; void _status;
-    if (updateStore(store.slug, patch)) notify("Página atualizada — já reflete na vitrine");
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    updateMyStore({
+      name: form.name.trim() || store.name,
+      tagline: form.tagline.trim(),
+      whatsapp: form.whatsapp.replace(/\D/g, "") || store.whatsapp,
+      address: form.address.trim(),
+      hours: form.hours.trim(),
+      promo: form.promo.trim(),
+      color: form.color,
+      cover: form.cover.trim() || store.cover,
+      ...(hasOrders
+        ? {
+            deliveryFee: parseMoney(form.deliveryFee),
+            deliveryTime: form.deliveryTime.trim(),
+            minOrder: parseMoney(form.minOrder),
+            freeDeliveryAbove: parseMoney(form.freeDeliveryAbove),
+          }
+        : {}),
+    });
+    setSaved(true);
+    window.setTimeout(() => setSaved(false), 2500);
   }
 
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[1fr_340px]">
-      <div className="space-y-4 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-ink/5 sm:p-6">
+    <div className="grid items-start gap-4 lg:grid-cols-[1fr_320px]">
+      <form onSubmit={submit} className="space-y-4 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-ink/5">
+        {store.plan === "Presença" && <PresenceNotice />}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Nome da loja">
-            <input value={draft.name} onChange={(e) => set("name", e.target.value)} className={inputClass} />
+            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} />
           </Field>
-          <Field label="Segmento">
-            <select value={draft.segment} onChange={(e) => set("segment", e.target.value)} className={inputClass}>
-              {segmentTemplates.map((t) => (
-                <option key={t.segment}>{t.segment}</option>
-              ))}
-              {!segmentTemplates.some((t) => t.segment === draft.segment) && <option>{draft.segment}</option>}
-            </select>
+          <Field label="Slogan">
+            <input value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} className={inputClass} />
           </Field>
-        </div>
-        <Field label="Slogan da página">
-          <input value={draft.tagline} onChange={(e) => set("tagline", e.target.value)} className={inputClass} />
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={planHasOrders(store.plan) ? "WhatsApp de pedidos" : "WhatsApp da loja"} hint="Com DDI e DDD, só números">
-            <input value={draft.whatsapp} onChange={(e) => set("whatsapp", e.target.value.replace(/\D/g, ""))} inputMode="numeric" className={inputClass} />
+          <Field label="WhatsApp da loja (com DDD)">
+            <input inputMode="numeric" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} className={inputClass} placeholder="5516999999999" />
           </Field>
           <Field label="Horário de funcionamento">
-            <input value={draft.hours} onChange={(e) => set("hours", e.target.value)} placeholder="Seg a sáb, 9h às 18h" className={inputClass} />
+            <input value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} className={inputClass} placeholder="Seg a sáb, 8h às 18h" />
+          </Field>
+          <Field label="Endereço">
+            <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={inputClass} />
+          </Field>
+          <Field label="Promoção em destaque">
+            <input value={form.promo} onChange={(e) => setForm({ ...form, promo: e.target.value })} className={inputClass} placeholder="Ex.: Entrega grátis acima de R$ 100" />
           </Field>
         </div>
-        <Field label="Endereço">
-          <input value={draft.address} onChange={(e) => set("address", e.target.value)} placeholder="Rua, número — bairro" className={inputClass} />
-        </Field>
-        {planHasOrders(store.plan) ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Taxa de entrega">
-            <MoneyInput value={moneyToInput(draft.deliveryFee)} onChange={(v) => set("deliveryFee", parseMoney(v))} />
-          </Field>
-          <Field label="Pedido mínimo">
-            <MoneyInput value={moneyToInput(draft.minOrder)} onChange={(v) => set("minOrder", parseMoney(v))} />
-          </Field>
-          <Field label="Entrega grátis acima de">
-            <MoneyInput value={moneyToInput(draft.freeDeliveryAbove)} onChange={(v) => set("freeDeliveryAbove", parseMoney(v))} />
-          </Field>
-          <Field label="Tempo estimado">
-            <input value={draft.deliveryTime} onChange={(e) => set("deliveryTime", e.target.value)} placeholder="35–50 min" className={inputClass} />
-          </Field>
-        </div>
-        ) : (
-          <div className="rounded-2xl bg-cream px-4 py-3 text-sm leading-relaxed text-ink/60 ring-1 ring-ink/5">
-            Taxa de entrega, pedido mínimo, entrega grátis e tempo estimado são configurações do
-            plano Catálogo — no Presença não há carrinho nem pedido, então elas ficam ocultas aqui.
+
+        {hasOrders && (
+          <div className="grid gap-4 border-t border-ink/5 pt-4 sm:grid-cols-2">
+            <Field label="Taxa de entrega (R$)">
+              <input inputMode="decimal" value={form.deliveryFee} onChange={(e) => setForm({ ...form, deliveryFee: e.target.value })} className={inputClass} />
+            </Field>
+            <Field label="Tempo estimado de entrega">
+              <input value={form.deliveryTime} onChange={(e) => setForm({ ...form, deliveryTime: e.target.value })} className={inputClass} placeholder="35–50 min" />
+            </Field>
+            <Field label="Pedido mínimo (R$)">
+              <input inputMode="decimal" value={form.minOrder} onChange={(e) => setForm({ ...form, minOrder: e.target.value })} className={inputClass} />
+            </Field>
+            <Field label="Entrega grátis acima de (R$)">
+              <input inputMode="decimal" value={form.freeDeliveryAbove} onChange={(e) => setForm({ ...form, freeDeliveryAbove: e.target.value })} className={inputClass} />
+            </Field>
           </div>
         )}
-        <Field label="Faixa de promoção" hint="Texto da faixa colorida no topo da página; vazio esconde a faixa">
-          <input value={draft.promo} onChange={(e) => set("promo", e.target.value)} className={inputClass} />
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <span className="block text-xs font-bold uppercase tracking-wide text-ink/50">Cor principal</span>
-            <div className="mt-2">
-              <ColorPicker value={draft.color} onChange={(hex) => set("color", hex)} />
-            </div>
-          </div>
-          <div className="flex items-center justify-between rounded-2xl bg-cream px-4 py-3 ring-1 ring-ink/5">
-            <span className="text-sm font-medium text-ink">
-              Loja aberta agora
-              <span className="block text-xs font-normal text-ink/50">
-                {planHasOrders(store.plan) ? "Fechada, a vitrine avisa e bloqueia pedidos" : "Fechada, a vitrine avisa o cliente"}
-              </span>
-            </span>
-            <Toggle checked={draft.open} onChange={(open) => set("open", open)} label="Loja aberta" />
-          </div>
-        </div>
-        <ImagePicker value={draft.cover} onChange={(cover) => set("cover", cover)} label="Foto de capa" />
-        <div className="flex flex-wrap gap-2 pt-1">
-          <button
-            onClick={save}
-            disabled={!dirty}
-            className="rounded-full bg-pine-600 px-6 py-3 text-sm font-bold text-white shadow-lift transition hover:bg-pine-700 disabled:opacity-40"
-          >
-            Salvar configuração
-          </button>
-          {dirty && (
-            <button onClick={() => setDraft(store)} className="rounded-full bg-cream px-5 py-3 text-sm font-semibold text-ink ring-1 ring-ink/10">
-              Descartar alterações
-            </button>
-          )}
-          <Link
-            href="/#demo"
-            onClick={() => viewStorefront(store.slug)}
-            className="rounded-full bg-cream px-5 py-3 text-sm font-semibold text-ink ring-1 ring-ink/10 transition hover:ring-pine-500"
-          >
-            Ver na vitrine
-          </Link>
-        </div>
-      </div>
 
-      {/* Prévia ao vivo */}
-      <div className="mx-auto w-full max-w-[340px] xl:sticky xl:top-6">
-        <p className="mb-2 text-center text-xs font-bold uppercase tracking-wide text-ink/45">
-          Prévia ao vivo · celular do cliente
-        </p>
-        <div className="rounded-[2.2rem] bg-ink p-2 shadow-soft">
-          <div className="overflow-hidden rounded-[1.9rem] bg-white">
-            <div className="relative h-36">
-              <StoreImage src={preview.cover} alt="" sizes="340px" className="object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
-              <span className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">
-                <span className={`h-2 w-2 rounded-full ${preview.open && preview.status === "ativa" ? "animate-pulse bg-emerald-400" : "bg-tangerine"}`} />
-                {preview.status === "pausada" ? "Pausada" : preview.open ? "Aberto agora" : "Fechado agora"}
-              </span>
-              <div className="absolute bottom-3 left-4 right-4 flex items-end gap-2.5 text-white">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-2xl shadow ring-4 ring-white/25" aria-hidden>
-                  {preview.emoji}
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate font-display text-lg font-extrabold leading-tight">{preview.name || "Sua loja"}</span>
-                  <span className="block truncate text-xs text-white/85">{preview.tagline}</span>
-                </span>
-              </div>
-            </div>
-            {preview.promo && (
-              <div className="px-4 py-2 text-center text-xs font-bold text-white" style={{ backgroundColor: preview.color }}>
-                {preview.promo}
-              </div>
-            )}
-            <div className="space-y-1 px-4 py-3 text-xs text-ink/65">
-              {planHasOrders(preview.plan) ? (
-                <>
-                  <p>🛵 {preview.deliveryTime} · entrega {brl(preview.deliveryFee)} · grátis acima de {brl(preview.freeDeliveryAbove)}</p>
-                  <p>Pedido mínimo {brl(preview.minOrder)}{preview.hours ? ` · ${preview.hours}` : ""}</p>
-                </>
-              ) : (
-                <p className="font-semibold text-pine-700">Consulte disponibilidade pelo WhatsApp{preview.hours ? ` · ${preview.hours}` : ""}</p>
-              )}
-              {preview.address && <p className="truncate">📍 {preview.address}</p>}
-            </div>
-            <div className="space-y-2 px-4 pb-4">
-              {preview.products.filter((p) => p.active).slice(0, 3).map((product) => (
-                <div key={product.id} className="flex items-center gap-2.5 rounded-2xl bg-cream px-3 py-2">
-                  <StoreThumb src={product.image} alt="" size={36} className="h-9 w-9 shrink-0 rounded-lg object-cover" />
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">{product.name}</span>
-                  <span className="text-[13px] font-bold" style={{ color: preview.color }}>{brl(product.price)}</span>
-                </div>
-              ))}
-              {preview.products.filter((p) => p.active).length === 0 && (
-                <p className="rounded-2xl bg-cream px-3 py-3 text-center text-xs text-ink/50">
-                  Nenhum produto ativo ainda
-                </p>
-              )}
-              <div className="rounded-full py-2.5 text-center text-[13px] font-bold text-white" style={{ backgroundColor: preview.color }}>
-                {planHasOrders(preview.plan) ? "Pedir pelo WhatsApp" : "Chamar no WhatsApp"}
-              </div>
-            </div>
+        <Field label="Cor principal da página">
+          <span className="flex flex-wrap gap-2">
+            {colorOptions.map((option) => (
+              <button
+                key={option.hex}
+                type="button"
+                title={option.name}
+                aria-label={option.name}
+                aria-pressed={form.color === option.hex}
+                onClick={() => setForm({ ...form, color: option.hex })}
+                className={`h-9 w-9 rounded-full ring-2 ring-offset-2 transition ${
+                  form.color === option.hex ? "ring-ink" : "ring-transparent hover:ring-ink/30"
+                }`}
+                style={{ backgroundColor: option.hex }}
+              />
+            ))}
+          </span>
+        </Field>
+
+        <Field label="Foto de capa">
+          <GalleryPicker value={form.cover} onChange={(cover) => setForm({ ...form, cover })} />
+        </Field>
+
+        <div className="flex items-center gap-3">
+          <button type="submit" className="rounded-full bg-pine-600 px-6 py-2.5 font-bold text-white transition hover:-translate-y-0.5 hover:bg-pine-700">
+            Salvar alterações
+          </button>
+          {saved && <span role="status" className="text-sm font-semibold text-pine-700">Salvo — a vitrine já mostra assim.</span>}
+        </div>
+      </form>
+
+      {/* Prévia simples da página da loja */}
+      <div className="overflow-hidden rounded-[2rem] bg-white shadow-soft ring-1 ring-ink/5">
+        <div className="relative h-36">
+          <StoreImage src={form.cover || store.cover} alt="" sizes="320px" className="object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+          <div className="absolute bottom-3 left-4 right-4 text-white">
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-white/75">{store.segment}</p>
+            <p className="font-display text-xl font-extrabold leading-tight">{form.name || store.name}</p>
+            <p className="truncate text-xs text-white/85">{form.tagline}</p>
           </div>
+          <span
+            className="absolute right-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-bold text-white shadow"
+            style={{ backgroundColor: form.color }}
+          >
+            {store.open ? "Aberto" : "Fechado"}
+          </span>
+        </div>
+        <div className="space-y-1.5 px-4 py-4 text-sm text-ink/65">
+          {form.promo && (
+            <p className="rounded-xl px-3 py-2 font-semibold text-white" style={{ backgroundColor: form.color }}>
+              {form.promo}
+            </p>
+          )}
+          <p>🕐 {form.hours}</p>
+          <p>📍 {form.address}</p>
+          {hasOrders && (
+            <p>🛵 {form.deliveryTime} · entrega {brl(parseMoney(form.deliveryFee))} · mínimo {brl(parseMoney(form.minOrder))}</p>
+          )}
+          <p className="pt-1 text-xs text-ink/45">Prévia simplificada — a vitrine completa fica na página inicial.</p>
         </div>
       </div>
     </div>
+  );
+}
+
+/* ---------------- Painel ---------------- */
+
+const tabs: { id: Tab; label: string }[] = [
+  { id: "geral", label: "Visão geral" },
+  { id: "produtos", label: "Produtos" },
+  { id: "categorias", label: "Categorias" },
+  { id: "config", label: "Configuração" },
+];
+
+export function StorePanel() {
+  const { session, myStore, hydrated, logout } = useBalca();
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab>("geral");
+
+  useEffect(() => {
+    if (hydrated && !session) router.replace("/login");
+  }, [hydrated, session, router]);
+
+  if (!hydrated || !session || !myStore) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-cream font-sans text-ink">
+        <p className="text-sm font-medium text-ink/55">Carregando o painel da sua loja…</p>
+      </main>
+    );
+  }
+
+  function viewStorefront() {
+    try {
+      window.localStorage.setItem(DEMO_SELECTED_STORE_KEY, myStore!.slug);
+    } catch {
+      // ignora
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-cream font-sans text-ink">
+      <header className="sticky top-0 z-40 border-b border-ink/5 bg-cream/85 backdrop-blur-md">
+        <p className="bg-pine-700 px-4 py-1.5 text-center text-xs font-medium text-white">
+          Demonstração — lojas e dados fictícios; o que você alterar fica salvo só neste navegador.
+        </p>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <Link href="/" aria-label="Balca — página inicial"><Logo /></Link>
+          <p className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold shadow-sm ring-1 ring-ink/10">
+            <span aria-hidden>🔒</span>
+            Você está gerenciando: {myStore.name}
+            <span className="rounded-full bg-pine-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-pine-700">
+              {myStore.plan}
+            </span>
+          </p>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/#demo"
+              onClick={viewStorefront}
+              className="rounded-full bg-white px-4 py-2 text-sm font-semibold ring-1 ring-ink/10 transition hover:ring-pine-500"
+            >
+              Ver vitrine
+            </Link>
+            <button
+              type="button"
+              onClick={() => { logout(); router.push("/login"); }}
+              className="rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white transition hover:-translate-y-0.5"
+            >
+              Sair
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight">
+          Painel da loja
+        </h1>
+        <p className="mt-1.5 text-ink/60">
+          {myStore.emoji} {myStore.name} · {session.email}
+        </p>
+
+        <nav className="mt-6 flex flex-wrap gap-2" aria-label="Seções do painel">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              aria-pressed={tab === t.id}
+              className={`rounded-full px-5 py-2.5 text-sm font-semibold transition ${
+                tab === t.id
+                  ? "bg-ink text-white shadow-lift"
+                  : "bg-white text-ink/70 ring-1 ring-ink/10 hover:-translate-y-0.5 hover:ring-pine-500"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="mt-6">
+          {tab === "geral" && <Overview store={myStore} />}
+          {tab === "produtos" && <Products store={myStore} />}
+          {tab === "categorias" && <Categories store={myStore} />}
+          {tab === "config" && <Settings key={myStore.slug} store={myStore} />}
+        </div>
+      </div>
+    </main>
   );
 }

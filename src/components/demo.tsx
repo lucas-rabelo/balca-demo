@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { stores } from "@/lib/data";
+import Link from "next/link";
+import { DEMO_SELECTED_STORE_KEY, useBalca } from "@/lib/store";
 import { StoreImage, StoreThumb } from "./store-image";
 import { brl } from "@/lib/format";
 import { planHasOrders, type Addon, type CartItem, type Fulfillment, type Payment, type Product, type Store } from "@/lib/types";
@@ -16,6 +17,7 @@ function WhatsAppIcon({ className = "h-5 w-5" }: { className?: string }) {
 }
 
 export function Demo() {
+  const { stores, session, hydrated } = useBalca();
   const [storeSlug, setStoreSlug] = useState<string | null>(null);
   const store = stores.find((s) => s.slug === storeSlug) ?? stores[0];
   const unavailable = store.status === "pausada" || !store.open;
@@ -38,6 +40,16 @@ export function Demo() {
   });
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+
+  // "Ver na vitrine" no painel grava a loja escolhida aqui.
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(DEMO_SELECTED_STORE_KEY);
+      if (saved) setStoreSlug(saved);
+    } catch {
+      // ignora
+    }
+  }, []);
 
   // Carrinho nunca vaza para uma loja Presença (troca de loja ou de plano).
   useEffect(() => {
@@ -123,7 +135,11 @@ export function Demo() {
           Escolha uma loja modelo: nas lojas do plano Catálogo, monte o carrinho e veja a mensagem que
           chegaria no WhatsApp do lojista; na do plano Presença (Pet Modelo), os produtos são vitrine de
           consulta, sem carrinho — o cliente chama a loja no WhatsApp.
-          É tudo fictício — nada é enviado de verdade.
+          É tudo fictício — nada é enviado de verdade. E dá para testar o outro lado também:{" "}
+          <Link href={hydrated && session ? "/painel" : "/login"} className="font-semibold text-pine-700 underline decoration-pine-500/50 underline-offset-2 hover:text-pine-600">
+            entre como lojista
+          </Link>{" "}
+          e veja o painel da loja, com produtos, categorias e a página editáveis.
         </p>
 
         <div className="mt-8 flex flex-wrap gap-2.5" role="tablist" aria-label="Lojas modelo">
