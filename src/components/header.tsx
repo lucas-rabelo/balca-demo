@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useBalca } from "@/lib/store";
-import { Logo } from "./sections";
+import { WHATSAPP_URL } from "@/lib/contact";
+import { Logo, WhatsAppIcon } from "./sections";
 
 export function Header() {
   const { session, hydrated } = useBalca();
@@ -21,10 +22,14 @@ export function Header() {
         </nav>
         <div className="flex items-center gap-2">
           <a
-            href="#demo"
-            className="hidden rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink ring-1 ring-ink/10 transition hover:ring-pine-500 sm:block"
+            href={WHATSAPP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#25D366] px-4 py-2 text-sm font-semibold text-white shadow-lift transition hover:-translate-y-0.5 hover:brightness-105"
           >
-            Testar a demo
+            <WhatsAppIcon />
+            <span className="hidden sm:inline">Falar no WhatsApp</span>
+            <span className="sm:hidden">WhatsApp</span>
           </a>
           <Link
             href={hydrated && session ? "/admin" : "/login"}
