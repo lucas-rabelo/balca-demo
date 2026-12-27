@@ -37,6 +37,7 @@ Não precisa de nenhuma variável de ambiente nem de banco: é só front-end.
 | `/`       | Landing page com a demonstração interativa (vitrine + carrinho)      |
 | `/login`  | Login do lojista (e-mail e senha da loja)                            |
 | `/painel` | Painel da loja (protegido: sem sessão, volta para `/login`)          |
+| `/admin`  | Redireciona para o painel da loja                                    |
 
 ## Acessos de demonstração
 
